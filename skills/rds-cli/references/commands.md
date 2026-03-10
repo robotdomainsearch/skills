@@ -2,6 +2,23 @@
 
 Complete reference for all `rds` commands, flags, output fields, and usage patterns.
 
+## Pricing Summary
+
+| Endpoint | CLI Command | Price | Notes |
+|----------|-------------|-------|-------|
+| `/check` | `rds check` | Free | 60 req/min |
+| `/whois` | `rds whois` | Free | 60 req/min |
+| `/tlds` | `rds tlds` | Free | 60 req/min |
+| `/register` | `rds register` | Free | 60 req/min |
+| `/auctions` | `rds auctions` | Free | 60 req/min |
+| `/v1/aftermarket` | `rds aftermarket` | Free | 60 req/min |
+| `/v1/ens/*` | `rds ens` | Free | 60 req/min |
+| `/intel` | `rds intel` | **$0.05** | x402 USDC on Base |
+| `/v1/name-search-presence` | `rds presence` | **$0.02** | x402 USDC on Base |
+| `/v1/valuation` | — | **$0.02–$0.08** | API only (CLI coming soon) |
+
+---
+
 ## Global Flags
 
 | Flag | Short | Type | Default | Description |
@@ -327,9 +344,11 @@ Check ENS service health status.
 
 ---
 
-## `rds intel <domain>`
+## `rds intel <domain>` ⚡ PAID ($0.05)
 
 Domain intelligence: parking detection, screenshot capture, redirect tracing.
+
+**Cost:** $0.05 per request, paid via x402 in USDC on Base mainnet.
 
 ### Arguments
 
@@ -362,9 +381,11 @@ unregistered.xyz	available
 
 ---
 
-## `rds presence <name>`
+## `rds presence <name>` ⚡ PAID ($0.02)
 
 Score the online presence/footprint of a name or brand. A **lower score** means the name is more unique and available for branding.
+
+**Cost:** $0.02 per request, paid via x402 in USDC on Base mainnet.
 
 ### Arguments
 
@@ -545,6 +566,73 @@ Print CLI version, commit hash, build date, and configured API URL.
 
 ---
 
+## API-Only Endpoints
+
+These endpoints are available via the REST API but do not yet have CLI support:
+
+### `/v1/valuation` — Domain Valuation ⚡ PAID ($0.02–$0.08)
+
+Get an estimated market value for a domain.
+
+**Cost:** $0.02 for basic valuation, $0.08 for detailed analysis.
+
+```bash
+# API request (requires x402-compatible HTTP client)
+curl "https://api.robotdomainsearch.com/v1/valuation?domain=example.com"
+```
+
+**Response:**
+```json
+{
+  "domain": "example.com",
+  "valuation": {
+    "estimate_low": 5000,
+    "estimate_mid": 12000,
+    "estimate_high": 25000,
+    "currency": "USD",
+    "confidence": 0.85
+  },
+  "factors": {
+    "length": 0.8,
+    "tld_popularity": 0.95,
+    "keyword_value": 0.7,
+    "brandability": 0.85
+  }
+}
+```
+
+---
+
+## x402 Payment Flow
+
+For paid endpoints, the API uses the [x402 protocol](https://x402.org) for instant micropayments:
+
+1. **Request:** Your client calls a paid endpoint
+2. **402 Response:** API returns `402 Payment Required` with:
+   - `X-Payment-Required: true`
+   - `X-Payment-Amount: 0.05` (USDC)
+   - `X-Payment-Address: 0x...` (recipient wallet)
+   - `X-Payment-Network: base` (Base mainnet)
+3. **Payment:** Your wallet sends USDC to the specified address
+4. **Retry:** Re-send the original request with `X-Payment-Proof: <txhash>`
+5. **Response:** API returns the data
+
+**For agents:** The `awal` wallet (part of Coinbase AgentKit) handles this automatically.
+
+**For manual testing:**
+```bash
+# 1. Call endpoint (get 402)
+curl -I "https://api.robotdomainsearch.com/intel?domain=example.com"
+
+# 2. Send USDC payment on Base mainnet
+
+# 3. Retry with proof
+curl "https://api.robotdomainsearch.com/intel?domain=example.com" \
+  -H "X-Payment-Proof: 0x123abc..."
+```
+
+---
+
 ## Common Patterns
 
 ### Parse JSON Output with jq
@@ -581,4 +669,25 @@ if rds health --quiet > /dev/null 2>&1; then
 else
   echo "API is down"
 fi
+```
+
+### Complete Domain Research Flow
+
+```bash
+# 1. Check availability
+rds check --name mystartup --tld com,io,dev,ai --json > availability.json
+
+# 2. For available domains, get registration links
+jq -r '.results[] | select(.available) | .domain' availability.json | while read domain; do
+  echo "=== $domain ==="
+  rds register "$domain" --json
+done
+
+# 3. Check presence (paid)
+rds presence "mystartup" --json
+
+# 4. For taken domains, check parking status (paid)
+jq -r '.results[] | select(.available == false) | .domain' availability.json | while read domain; do
+  rds intel "$domain" --json
+done
 ```
