@@ -1,15 +1,32 @@
 ---
 name: rds-cli
-description: Install and use the RobotDomainSearch CLI for domain availability checks, WHOIS lookups, auction browsing, ENS name queries, parking detection, and online presence scoring.
+description: Install and use the RobotDomainSearch CLI for domain availability checks, WHOIS lookups, auction browsing, ENS name queries, parking detection, and online presence scoring. Includes free and x402-paid endpoints.
 ---
 
 # RDS CLI — RobotDomainSearch Command-Line Tool
 
 The `rds` CLI is a domain research toolkit powered by the [RobotDomainSearch API](https://robotdomainsearch.com). Use it to check domain availability, look up WHOIS data, browse auctions, detect parked domains, query ENS names, and score online name presence.
 
+**Current version:** v0.1.1
+
+## Alternative: MCP Server
+
+For AI agents that support [Model Context Protocol](https://modelcontextprotocol.io/), the **MCP server** provides the same capabilities without needing a CLI:
+
+```bash
+# Quick install
+npx -y @robotdomainsearch/mcp
+```
+
+See [`rds-mcp` skill](../rds-mcp/SKILL.md) for full MCP documentation, or visit [robotdomainsearch.com/mcp](https://robotdomainsearch.com/mcp).
+
+**npm package:** [`@robotdomainsearch/mcp`](https://www.npmjs.com/package/@robotdomainsearch/mcp)
+
+---
+
 ## Installation
 
-### Option A: Homebrew (macOS/Linux)
+### Option A: Homebrew (macOS/Linux) — Recommended
 
 ```bash
 brew install robotdomainsearch/tap/rds
@@ -48,8 +65,10 @@ rds version
 ### Option C: Curl Installer
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/erickuhn19/rds-skills/main/scripts/install.sh | sh
+curl -sSL https://raw.githubusercontent.com/robotdomainsearch/skills/main/scripts/install.sh | sh
 ```
+
+---
 
 ## Configuration
 
@@ -58,6 +77,46 @@ curl -sSL https://raw.githubusercontent.com/erickuhn19/rds-skills/main/scripts/i
 | `RDS_API_URL` | `https://api.robotdomainsearch.com` | API base URL (override for self-hosted) |
 
 No API key is required for public endpoints. The CLI uses the public RobotDomainSearch API.
+
+---
+
+## Pricing & x402 Payments
+
+RobotDomainSearch offers both **free** and **paid** endpoints.
+
+### Free Endpoints (60 req/min per IP)
+
+| Command | Endpoint | Description |
+|---------|----------|-------------|
+| `rds check` | `/check` | Domain availability across 511+ TLDs |
+| `rds whois` | `/whois` | WHOIS/RDAP registration data |
+| `rds tlds` | `/tlds` | List supported TLDs |
+| `rds register` | `/register` | Registrar links and pricing |
+| `rds auctions` | `/auctions` | Live domain auctions |
+| `rds aftermarket` | `/v1/aftermarket` | Aftermarket listings |
+| `rds ens` | `/v1/ens/*` | ENS name checks and metadata |
+
+### Paid x402 Endpoints (USDC on Base)
+
+| Command | Endpoint | Price | Description |
+|---------|----------|-------|-------------|
+| `rds intel` | `/intel` | **$0.05** | Domain intelligence (parking detection, screenshots) |
+| `rds presence` | `/v1/name-search-presence` | **$0.02** | Online name presence scoring |
+| — | `/v1/valuation` | **$0.02–$0.08** | Domain valuation (API only, CLI coming soon) |
+
+### How x402 Payments Work
+
+[x402](https://x402.org) is an internet-native payment protocol. When you call a paid endpoint:
+
+1. The API returns `402 Payment Required` with payment details
+2. Your wallet (e.g., `awal`) automatically pays in USDC on Base mainnet
+3. The API completes your request
+
+**For agents:** Use the [awal wallet](https://github.com/coinbase/agentkit) or any x402-compatible wallet. No API keys or accounts needed — just fund your wallet with USDC on Base.
+
+**For humans:** The CLI will prompt for payment when hitting paid endpoints. Ensure you have an x402-compatible wallet configured.
+
+---
 
 ## Global Flags
 
@@ -70,6 +129,8 @@ All commands support these flags:
 | `--api-url <url>` | Override the API base URL |
 
 **Agent tip:** Always use `--json` when you need to parse output programmatically. Use `--quiet` for simple status checks.
+
+---
 
 ## Commands
 
@@ -155,9 +216,11 @@ rds ens health
 
 **Subcommands:** `check <name>`, `metadata <name>`, `health`
 
-### `rds intel <domain>` — Domain Intelligence
+### `rds intel <domain>` — Domain Intelligence ⚡ PAID
 
 Get domain intel: parking detection, screenshots, redirect tracing.
+
+**Cost:** $0.05 per request (USDC on Base via x402)
 
 ```bash
 rds intel parked-domain.com
@@ -166,9 +229,11 @@ rds intel example.com --json
 
 Returns: availability, parked status, confidence score, parking signals, screenshot URL, final URL, load time.
 
-### `rds presence <name>` — Online Name Presence
+### `rds presence <name>` — Online Name Presence ⚡ PAID
 
 Score the online footprint of a name or brand. Lower score = more unique.
+
+**Cost:** $0.02 per request (USDC on Base via x402)
 
 ```bash
 rds presence "Acmera"
@@ -223,13 +288,30 @@ rds version
 rds version --json
 ```
 
+---
+
 ## Operational Notes
 
-- **Rate limiting:** The API allows 60 requests per minute. If you hit the limit, wait before retrying.
+- **Rate limiting:** Free endpoints allow 60 requests per minute per IP. Paid endpoints have no rate limits.
 - **Caching:** WHOIS data is cached. Use `--refresh` to bypass cache when needed.
 - **JSON output:** Always prefer `--json` for automation. Pipe to `jq` for field extraction.
 - **Error handling:** Non-zero exit codes indicate errors. With `--json`, errors include an `error` field.
-- **x402 payments:** Some premium endpoints support automatic x402 micropayments via the `awal` wallet.
+- **x402 payments:** Paid endpoints require USDC on Base. The `awal` wallet auto-handles payments for agents.
+
+---
+
+## Data Safety
+
+The RDS CLI only sends the domain names and parameters you specify to the RobotDomainSearch API:
+
+- **No telemetry** — The CLI does not send analytics or usage data
+- **No local storage** — No files are written to disk (except for installation)
+- **HTTPS only** — All API communication uses TLS encryption
+- **No API keys** — Public endpoints work without authentication
+
+For paid endpoints, your wallet address is used for payment but no other personal data is collected.
+
+---
 
 ## Detailed Reference
 
